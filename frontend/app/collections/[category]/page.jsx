@@ -102,6 +102,86 @@ export default function CategoryListingPage() {
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
   const [submittingOrder, setSubmittingOrder] = useState(false);
+  const [orderSuccess, setOrderSuccess] = useState(false);
+  const [lastWhatsAppUrl, setLastWhatsAppUrl] = useState('');
+
+  const handleCheckoutSubmit = async (e) => {
+    e.preventDefault();
+    if (cart.length === 0) return;
+    if (!customerName.trim() || !customerPhone.trim()) {
+      alert('Please enter your Name and WhatsApp Mobile Number.');
+      return;
+    }
+
+    setSubmittingOrder(true);
+    const orderItems = cart.map(it => ({
+      productId: it.id || it._id,
+      title: it.title,
+      price: it.price,
+      quantity: it.quantity || 1,
+      image: it.image,
+      color: it.color || '',
+      size: it.size || ''
+    }));
+
+    try {
+      await fetch(`${API_BASE}/orders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerName: customerName.trim(),
+          customerPhone: customerPhone.trim(),
+          deliveryAddress: (customerAddress && customerAddress.trim()) ? customerAddress.trim() : 'Confirmed via WhatsApp (UAE)',
+          emirate: 'UAE',
+          items: orderItems,
+          totalPrice: cartTotalAmount
+        })
+      });
+    } catch (err) {
+      console.warn('Backend order recording notice:', err);
+    }
+
+    const itemsList = cart.map((item, idx) => 
+      `${idx + 1}. *${item.title}* (${item.brand || 'SMP Luxury'})${item.color ? ` [Color: ${item.color}]` : ''}${item.size ? ` [Size: ${item.size}]` : ''}\n   Qty: ${item.quantity || 1} × AED ${item.price} = AED ${(item.quantity || 1) * item.price}`
+    ).join('\n\n');
+
+    const formattedMessage = `🛍️ *NEW VIP ORDER (SHOPPING BAG) - SMP Super Master Products*
+━━━━━━━━━━━━━━━━━━━━━
+*Cart Items (${cart.length} Products):*
+
+${itemsList}
+
+━━━━━━━━━━━━━━━━━━━━━
+💰 *Total Order Amount:* AED ${cartTotalAmount}
+
+👤 *Customer Details:*
+*Name:* ${customerName.trim()}
+*Phone:* ${customerPhone.trim()}${customerAddress ? `\n*Address:* ${customerAddress.trim()}` : ''}
+━━━━━━━━━━━━━━━━━━━━━
+
+Hello SMP Atelier, please confirm my shopping bag order. Thank you!`;
+
+    const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(formattedMessage)}`;
+    setLastWhatsAppUrl(whatsappUrl);
+
+    setCart([]);
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('smp_cart_items');
+      localStorage.removeItem('smp_cart');
+    }
+
+    setSubmittingOrder(false);
+    setOrderSuccess(true);
+
+    try {
+      const win = window.open(whatsappUrl, '_blank');
+      if (!win || win.closed || typeof win.closed === 'undefined') {
+        window.location.href = whatsappUrl;
+      }
+    } catch (err) {
+      window.location.href = whatsappUrl;
+    }
+  };
 
   // Keep activeBrand in sync with query param
   useEffect(() => {
@@ -890,9 +970,9 @@ export default function CategoryListingPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    const itemsSummary = cart.map((it, idx) => `${idx + 1}. ${it.title} (${it.color || 'Default'} - Size: ${it.size || 'Standard'}) x${it.quantity} - AED ${it.price * it.quantity}`).join('\n');
-                    const msg = `🛍️ *NEW VIP ORDER (SHOPPING BAG) - SMP Super Master Products*\n━━━━━━━━━━━━━━━━━━━━━\n${itemsSummary}\n━━━━━━━━━━━━━━━━━━━━━\n💰 *Total Amount:* AED ${cartTotalAmount}\n🚚 Free Express Delivery across UAE with Inspect-Before-Payment Guarantee.`;
-                    window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`, '_blank');
+                    setCartDrawerOpen(false);
+                    setOrderSuccess(false);
+                    setCheckoutModalOpen(true);
                   }}
                   style={{
                     width: '100%',
@@ -918,6 +998,110 @@ export default function CategoryListingPage() {
             )}
           </div>
         </>
+      )}
+
+      {/* ─── Checkout Details Modal ─── */}
+      {checkoutModalOpen && (
+        <div className="modal-overlay" onClick={() => !submittingOrder && setCheckoutModalOpen(false)}>
+          <div className="modal-dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <div>
+                <span style={{ fontSize: '11px', color: '#A45A28', fontWeight: '700', textTransform: 'uppercase' }}>
+                  Delivery Details
+                </span>
+                <h3 className="modal-title">Complete Your Order</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCheckoutModalOpen(false)}
+                className="modal-close-btn"
+                disabled={submittingOrder}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="modal-content">
+              {orderSuccess ? (
+                <div style={{ textAlign: 'center', padding: '24px 0' }}>
+                  <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: '#DCFCE7', color: '#15803D', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 14px' }}>
+                    <CheckCircle size={32} />
+                  </div>
+                  <h3 style={{ fontSize: '18px', fontWeight: '700', color: '#66300F', marginBottom: '6px' }}>
+                    Order Saved &amp; WhatsApp Connected!
+                  </h3>
+                  <p style={{ fontSize: '13px', color: '#786F66', marginBottom: '18px', lineHeight: '1.4' }}>
+                    WhatsApp is opening to finalize delivery with our concierge (+971 52 597 3132).
+                  </p>
+                  <a
+                    href={lastWhatsAppUrl || `https://wa.me/${WHATSAPP_NUMBER}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="milina-btn-buy-now"
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', textDecoration: 'none', marginBottom: '8px' }}
+                  >
+                    <WhatsAppIcon size={16} color="#FFFFFF" />
+                    <span>Open WhatsApp Directly</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutModalOpen(false)}
+                    className="milina-btn-add-cart"
+                  >
+                    Close
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleCheckoutSubmit}>
+                  <div className="form-field">
+                    <label className="field-label" style={{ fontWeight: '400', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                      Full Name *
+                    </label>
+                    <input
+                      type="text"
+                      className="field-input"
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder="e.g. Fatima Al Mansoori"
+                      required
+                    />
+                  </div>
+
+                  <div className="form-field" style={{ marginBottom: '16px' }}>
+                    <label className="field-label" style={{ fontWeight: '400', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                      WhatsApp Mobile Number *
+                    </label>
+                    <input
+                      type="tel"
+                      className="field-input"
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      placeholder="+971 50 123 4567"
+                      required
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+                    <span style={{ fontSize: '11px', color: '#777', textTransform: 'uppercase', fontWeight: '400', letterSpacing: '1px' }}>Total Amount</span>
+                    <span style={{ fontSize: '16px', fontWeight: '500', color: '#1A1817' }}>
+                      AED {cartTotalAmount.toLocaleString()}
+                    </span>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={submittingOrder}
+                    className="milina-btn-buy-now"
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+                  >
+                    <WhatsAppIcon size={17} color="#FFFFFF" />
+                    <span>{submittingOrder ? 'Processing...' : 'Continue to WhatsApp (+971 52 597 3132)'}</span>
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
       {/* ─── Search Modal ─── */}

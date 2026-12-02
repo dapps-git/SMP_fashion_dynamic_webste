@@ -1069,14 +1069,20 @@ app.delete('/api/products/:id', authenticateToken, async (req, res) => {
 app.post('/api/orders', async (req, res) => {
   try {
     const { customerName, customerPhone, deliveryAddress, emirate, notes, items, totalPrice } = req.body;
-    if (!customerName || !customerPhone || !deliveryAddress) {
-      return res.status(400).json({ error: 'Customer name, phone, and address are required' });
+    if (!customerName || !customerPhone) {
+      return res.status(400).json({ error: 'Customer name and phone number are required' });
     }
     const orderId = `ORD-${Date.now().toString().slice(-6)}`;
     const orderData = {
-      orderId, customerName, customerPhone, deliveryAddress,
-      emirate: emirate || 'Dubai', notes: notes || '',
-      items: items || [], totalPrice: totalPrice || 0, status: 'Pending'
+      orderId,
+      customerName: customerName.trim(),
+      customerPhone: customerPhone.trim(),
+      deliveryAddress: (deliveryAddress && deliveryAddress.trim()) ? deliveryAddress.trim() : 'Confirmed via WhatsApp (UAE)',
+      emirate: emirate || 'UAE',
+      notes: notes || '',
+      items: items || [],
+      totalPrice: Number(totalPrice) || 0,
+      status: 'Pending'
     };
 
     if (mongoose.connection.readyState === 1) {
@@ -1087,8 +1093,12 @@ app.post('/api/orders', async (req, res) => {
     const order = fileDb.createOrder(orderData);
     res.status(201).json({ success: true, order });
   } catch (e) {
-    const order = fileDb.createOrder(req.body);
-    res.status(201).json({ success: true, order });
+    console.error('Order creation error:', e);
+    const fallbackOrder = fileDb.createOrder({
+      ...req.body,
+      deliveryAddress: req.body?.deliveryAddress || 'Confirmed via WhatsApp (UAE)'
+    });
+    res.status(201).json({ success: true, order: fallbackOrder });
   }
 });
 

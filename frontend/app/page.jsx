@@ -265,18 +265,16 @@ export default function StorefrontPage() {
     const brandCards = Array.from(brandMap.values());
     const firstBrandName = brandCards[0]?.brand?.toLowerCase() || '';
 
-    // Guarantee NO adjacent identical images: pick a product from a DIFFERENT brand for the "all" card!
-    const diffBrandProduct = catProducts.find((p) => {
-      const b = (p.brand || '').trim().toLowerCase();
-      return b && b !== firstBrandName && p.image;
-    });
-    const diffImgProduct = catProducts.find((p) => p.image && p.image !== brandCards[0]?.img);
-    const allCardImg = diffBrandProduct?.image || diffImgProduct?.image || catProducts[0]?.image || '';
+    const categoryShortcutImages = {
+      bags: '/category-bags.webp',
+      footwear: '/category-shoes.webp',
+      watches: '/category-watches.webp'
+    };
 
     const allCard = {
       title: `all ${catType === 'footwear' ? 'shoes' : catType} →`,
       href: `/collections/${catType === 'footwear' ? 'shoes' : catType}`,
-      img: optimizeCloudinaryUrl(allCardImg, 400)
+      img: categoryShortcutImages[catType] || optimizeCloudinaryUrl(catProducts[0]?.image || '', 400)
     };
 
     return [allCard, ...brandCards];
@@ -488,6 +486,8 @@ export default function StorefrontPage() {
         body: JSON.stringify({
           customerName: customerName.trim(),
           customerPhone: customerPhone.trim(),
+          deliveryAddress: 'Confirmed via WhatsApp (UAE)',
+          emirate: 'UAE',
           items: orderItems,
           totalPrice: totalAmount
         })

@@ -511,6 +511,8 @@ Please confirm my order. Thank you!`;
         body: JSON.stringify({
           customerName: customerName.trim(),
           customerPhone: customerPhone.trim(),
+          deliveryAddress: 'Confirmed via WhatsApp (UAE)',
+          emirate: 'UAE',
           items: orderItems,
           totalPrice: totalAmount
         })

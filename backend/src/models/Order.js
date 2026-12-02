@@ -5,15 +5,17 @@ const OrderItemSchema = new mongoose.Schema({
   title: { type: String },
   price: { type: Number },
   quantity: { type: Number, default: 1 },
-  image: { type: String }
+  image: { type: String },
+  color: { type: String, default: '' },
+  size: { type: String, default: '' }
 }, { _id: false });
 
 const OrderSchema = new mongoose.Schema({
   orderId: { type: String, required: true, unique: true },
   customerName: { type: String, required: true },
   customerPhone: { type: String, required: true },
-  deliveryAddress: { type: String, required: true },
-  emirate: { type: String, default: 'Dubai' },
+  deliveryAddress: { type: String, default: 'Confirmed via WhatsApp (UAE)' },
+  emirate: { type: String, default: 'UAE' },
   notes: { type: String, default: '' },
   items: [OrderItemSchema],
   totalPrice: { type: Number, required: true },

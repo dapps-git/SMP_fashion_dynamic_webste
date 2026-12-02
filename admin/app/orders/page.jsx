@@ -91,10 +91,10 @@ export default function OrdersPage() {
     if (!search) return true;
     const q = search.toLowerCase();
     return (
-      o.id.toLowerCase().includes(q) ||
-      o.customerName.toLowerCase().includes(q) ||
-      o.customerPhone.toLowerCase().includes(q) ||
-      o.deliveryAddress.toLowerCase().includes(q) ||
+      (o.id || '').toLowerCase().includes(q) ||
+      (o.customerName || '').toLowerCase().includes(q) ||
+      (o.customerPhone || '').toLowerCase().includes(q) ||
+      ((o.deliveryAddress || '')).toLowerCase().includes(q) ||
       (o.emirate && o.emirate.toLowerCase().includes(q))
     );
   });
