@@ -202,7 +202,7 @@ Hello SMP Atelier, please confirm my shopping bag order. Thank you!`;
     const loadAll = async () => {
       try {
         const [pRes, cRes, bRes] = await Promise.allSettled([
-          fetch(`${API_BASE}/products`),
+          fetch(`${API_BASE}/products?compact=1`),
           fetch(`${API_BASE}/categories`),
           fetch(`${API_BASE}/brands`)
         ]);
@@ -735,14 +735,16 @@ Hello SMP Atelier, please confirm my shopping bag order. Thank you!`;
                     href={`/product/${productId}`}
                     onClick={() => trackProductClick(productId)}
                     className="milina-product-card"
+                    prefetch={false}
                   >
                     {/* Photo Container */}
                     <div className="milina-product-img-wrap">
                       <img
-                        src={optimizeCloudinaryUrl(product.image, 500)}
+                        src={optimizeCloudinaryUrl(product.image, 360)}
                         alt={product.title}
                         className="milina-product-img"
                         loading={idx < 4 ? "eager" : "lazy"}
+                        decoding="async"
                       />
                       {product.brand && (
                         <span className="milina-brand-tag">

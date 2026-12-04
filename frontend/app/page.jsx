@@ -151,7 +151,7 @@ export default function StorefrontPage() {
     let isMounted = true;
     const fetchData = async () => {
       try {
-        const prodUrl = API_BASE ? `${API_BASE}/products` : '/api/products';
+        const prodUrl = API_BASE ? `${API_BASE}/products?compact=1` : '/api/products?compact=1';
         const brandUrl = API_BASE ? `${API_BASE}/brands` : '/api/brands';
 
         const [prodRes, brandRes] = await Promise.allSettled([
@@ -257,7 +257,7 @@ export default function StorefrontPage() {
           brand: display,
           title: `${display} ${catType === 'footwear' ? 'shoes' : catType} →`,
           href: `/collections/${catType === 'footwear' ? 'shoes' : catType}?brand=${encodeURIComponent(display)}`,
-          img: optimizeCloudinaryUrl(p.image || '', 400)
+          img: optimizeCloudinaryUrl(p.image || '', 320)
         });
       }
     });
@@ -1030,19 +1030,21 @@ Hello SMP Atelier, please confirm my order. Thank you!`;
         ) : (
           <>
             <div className="milina-product-grid">
-              {displayedNewArrivals.map((prod) => (
+              {displayedNewArrivals.map((prod, idx) => (
                 <Link
                   key={prod._id || prod.id}
                   href={`/product/${prod._id || prod.id}`}
                   onClick={() => trackProductClick(prod._id || prod.id)}
                   className="milina-product-card"
+                  prefetch={false}
                 >
                   <div className="milina-product-img-wrap">
                     <img
-                      src={optimizeCloudinaryUrl(prod.image, 500)}
+                      src={optimizeCloudinaryUrl(prod.image, 360)}
                       alt={prod.title}
                       className="milina-product-img"
-                      loading="lazy"
+                      loading={idx < 4 ? 'eager' : 'lazy'}
+                      decoding="async"
                     />
                     {prod.brand && (
                       <span className="milina-brand-tag">{prod.brand}</span>

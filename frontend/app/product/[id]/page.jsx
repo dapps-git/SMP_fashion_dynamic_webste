@@ -130,17 +130,21 @@ export default function ProductInnerPage() {
   const id = params?.id;
 
   const [product, setProduct] = useState(() => {
+    const foundInitial = id
+      ? INITIAL_PRODUCTS.find((p) => String(p._id) === String(id) || String(p.id) === String(id) || p.slug === id)
+      : null;
     if (typeof window !== 'undefined' && id) {
       try {
         const cached = sessionStorage.getItem('smp_cached_products');
         if (cached) {
           const list = JSON.parse(cached);
           const found = list.find((p) => String(p._id) === String(id) || String(p.id) === String(id) || p.slug === id);
-          if (found) return found;
+          if (found) {
+            return (found.variants && found.variants.length > 0) ? found : (foundInitial || found);
+          }
         }
       } catch (_) { }
     }
-    const foundInitial = INITIAL_PRODUCTS.find((p) => String(p._id) === String(id) || String(p.id) === String(id) || p.slug === id);
     return foundInitial || null;
   });
   const [categories, setCategories] = useState([]);
@@ -235,20 +239,37 @@ export default function ProductInnerPage() {
     return cart.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 1), 0);
   }, [cart]);
 
-  // Fetch product, categories & all products (for live search)
+  // Fetch product immediately; defer secondary catalog/categories so product + images load at full speed
   useEffect(() => {
     if (!id) return;
     fetchProduct();
-    fetchCategories();
-    fetchAllProducts();
     try {
       fetch(`${API_BASE}/products/${id}/click`, { method: 'POST', keepalive: true }).catch(() => { });
     } catch (_) { }
+
+    const idleTimer = setTimeout(() => {
+      fetchCategories();
+      fetchAllProducts();
+    }, 1200);
+    return () => clearTimeout(idleTimer);
   }, [id]);
+
+  // If user opens search or menu early, ensure data is fetched immediately
+  useEffect(() => {
+    if (searchOpen && allProducts.length === 0) {
+      fetchAllProducts();
+    }
+  }, [searchOpen]);
+
+  useEffect(() => {
+    if (mobileMenuOpen && categories.length === 0) {
+      fetchCategories();
+    }
+  }, [mobileMenuOpen]);
 
   const fetchAllProducts = async () => {
     try {
-      const res = await fetch(`${API_BASE}/products`);
+      const res = await fetch(`${API_BASE}/products?compact=1`);
       if (res.ok) {
         const data = await res.json();
         setAllProducts(Array.isArray(data) ? data : (data.products || []));
@@ -301,15 +322,22 @@ export default function ProductInnerPage() {
     setProduct(data);
     const colorOpts = getProductColorOptions(data);
     if (colorOpts.length > 0) {
-      setSelectedVariant(colorOpts[0]);
-      const firstSizes = (colorOpts[0].sizes && colorOpts[0].sizes.length > 0)
-        ? colorOpts[0].sizes
-        : (data.sizes || []);
-      if (firstSizes.length > 0) {
-        setSelectedSize(firstSizes[0]);
-      }
+      setSelectedVariant((prev) => {
+        if (prev) {
+          const matching = colorOpts.find((o) => o.id === prev.id || o.colorName === prev.colorName);
+          if (matching) return matching;
+        }
+        return colorOpts[0];
+      });
+      setSelectedSize((prevSize) => {
+        if (prevSize) return prevSize;
+        const firstSizes = (colorOpts[0].sizes && colorOpts[0].sizes.length > 0)
+          ? colorOpts[0].sizes
+          : (data.sizes || []);
+        return firstSizes.length > 0 ? firstSizes[0] : '';
+      });
     } else if (data.sizes && data.sizes.length > 0) {
-      setSelectedSize(data.sizes[0]);
+      setSelectedSize((prevSize) => prevSize || data.sizes[0]);
     }
   };
 
@@ -353,13 +381,31 @@ export default function ProductInnerPage() {
     }
   };
 
-  // Preload variant images
+  // Preload optimized variant images (matching exact PDP width 750) for instant color switching
   useEffect(() => {
+    if (!colorOptions || colorOptions.length === 0) return;
+    const preloaded = new Set();
+    // Priority 1: first image of every color variant so color clicks are instant
     colorOptions.forEach((opt) => {
-      if (opt.images && opt.images.length > 0) {
-        opt.images.forEach((imgUrl) => {
-          const preloadImg = new Image();
-          preloadImg.src = imgUrl;
+      if (opt.images && opt.images[0]) {
+        const optimizedUrl = optimizeCloudinaryUrl(opt.images[0], 750);
+        if (optimizedUrl && !preloaded.has(optimizedUrl)) {
+          preloaded.add(optimizedUrl);
+          const img = new Image();
+          img.src = optimizedUrl;
+        }
+      }
+    });
+    // Priority 2: remaining gallery images
+    colorOptions.forEach((opt) => {
+      if (opt.images && opt.images.length > 1) {
+        opt.images.slice(1).forEach((imgUrl) => {
+          const optimizedUrl = optimizeCloudinaryUrl(imgUrl, 750);
+          if (optimizedUrl && !preloaded.has(optimizedUrl)) {
+            preloaded.add(optimizedUrl);
+            const img = new Image();
+            img.src = optimizedUrl;
+          }
         });
       }
     });
@@ -890,9 +936,11 @@ Please confirm my order. Thank you!`;
           <div className="milina-pdp-gallery">
             <div className="milina-pdp-main-img-box">
               <img
-                src={optimizeCloudinaryUrl(activeImage, 1000)}
+                src={optimizeCloudinaryUrl(activeImage, 750)}
                 alt={`${product.title} - ${activeColor}`}
                 className="milina-pdp-main-img"
+                decoding="async"
+                fetchPriority="high"
                 onError={(e) => {
                   if (product?.image && e.currentTarget.src !== product.image) {
                     e.currentTarget.src = product.image;

@@ -600,8 +600,9 @@ app.post('/api/upload-multiple', authenticateToken, handleUpload, async (req, re
 // Public GET for storefront & catalog browsing
 app.get('/api/products', async (req, res) => {
   try {
-    const { category, search, featured, gender, brand } = req.query;
-    const cacheKey = `products_${category || ''}_${search || ''}_${featured || ''}_${gender || ''}_${brand || ''}`;
+    const { category, search, featured, gender, brand, compact } = req.query;
+    const isCompact = compact === '1' || compact === 'true';
+    const cacheKey = `products_${isCompact ? 'c_' : ''}${category || ''}_${search || ''}_${featured || ''}_${gender || ''}_${brand || ''}`;
     const cached = getCache(cacheKey);
     if (cached) {
       res.setHeader('X-Cache', 'HIT');
@@ -623,7 +624,11 @@ app.get('/api/products', async (req, res) => {
           { description: { $regex: search, $options: 'i' } }
         ];
       }
-      const products = await Product.find(query).sort({ createdAt: -1 }).lean();
+      let dbQuery = Product.find(query).sort({ createdAt: -1 });
+      if (isCompact) {
+        dbQuery = dbQuery.select('-description -variants');
+      }
+      const products = await dbQuery.lean();
       const normalizedProducts = products.map(p => {
         p.id = p.id || (p._id ? p._id.toString() : '');
         return p;
@@ -633,7 +638,10 @@ app.get('/api/products', async (req, res) => {
       res.setHeader('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
       return res.json(normalizedProducts);
     }
-    const localProds = fileDb.getProducts(category, search, gender, brand);
+    let localProds = fileDb.getProducts(category, search, gender, brand);
+    if (isCompact) {
+      localProds = localProds.map(({ description, variants, ...rest }) => rest);
+    }
     setCache(cacheKey, localProds, 10000);
     return res.json(localProds);
   } catch (e) {
