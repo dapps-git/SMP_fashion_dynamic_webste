@@ -797,10 +797,10 @@ Hello SMP Atelier, please confirm my shopping bag order. Thank you!`;
                   ← Prev
                 </button>
                 {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => {
-                  if (totalPages > 7) {
-                    if (p !== 1 && p !== totalPages && Math.abs(p - currentPage) > 2) {
+                  if (totalPages > 5) {
+                    if (p !== 1 && p !== totalPages && Math.abs(p - currentPage) > 1) {
                       if (p === 2 || p === totalPages - 1) {
-                        return <span key={p} style={{ padding: '0 4px', color: '#999', fontSize: '12px' }}>...</span>;
+                        return <span key={`ellipsis-${p}`} className="new-arrivals-ellipsis">...</span>;
                       }
                       return null;
                     }
