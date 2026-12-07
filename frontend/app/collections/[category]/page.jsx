@@ -78,7 +78,19 @@ export default function CategoryListingPage() {
     }
     return INITIAL_BRANDS || [];
   });
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = sessionStorage.getItem('smp_cached_products');
+        if (cached) {
+          const list = JSON.parse(cached);
+          if (Array.isArray(list) && list.length > 0) return false;
+        }
+      } catch (_) { }
+    }
+    // INITIAL_PRODUCTS only has 1 bag & 1 watch, so show skeleton while live catalog loads for bags/watches
+    return categoryParam === 'bags' || categoryParam === 'watches';
+  });
 
   const trackProductClick = (id) => {
     if (!id) return;
@@ -196,44 +208,49 @@ Hello SMP Atelier, please confirm my shopping bag order. Thank you!`;
     } catch (e) { }
   }, []);
 
-  // Concurrent Background Synchronization
+  // Concurrent Background Synchronization (prioritize products so grid renders immediately)
   useEffect(() => {
     let isMounted = true;
     const loadAll = async () => {
-      try {
-        const [pRes, cRes, bRes] = await Promise.allSettled([
-          fetch(`${API_BASE}/products?compact=1`),
-          fetch(`${API_BASE}/categories`),
-          fetch(`${API_BASE}/brands`)
-        ]);
-
-        if (pRes.status === 'fulfilled' && pRes.value.ok) {
-          const pData = await pRes.value.json();
+      const pPromise = fetch(`${API_BASE}/products?compact=1`)
+        .then(async (res) => {
+          if (!res.ok) return;
+          const pData = await res.json();
           const list = Array.isArray(pData) ? pData : (pData.products || []);
           if (isMounted && list.length > 0) {
             setProducts(list);
+            setLoading(false);
             try { sessionStorage.setItem('smp_cached_products', JSON.stringify(list)); } catch (_) { }
           }
-        }
-        if (cRes.status === 'fulfilled' && cRes.value.ok) {
-          const cData = await cRes.value.json();
+        })
+        .catch((err) => console.warn('Products fetch error:', err))
+        .finally(() => {
+          if (isMounted) setLoading(false);
+        });
+
+      const cPromise = fetch(`${API_BASE}/categories`)
+        .then(async (res) => {
+          if (!res.ok) return;
+          const cData = await res.json();
           if (isMounted && Array.isArray(cData) && cData.length > 0) {
             setCategories(cData);
             try { sessionStorage.setItem('smp_cached_categories', JSON.stringify(cData)); } catch (_) { }
           }
-        }
-        if (bRes.status === 'fulfilled' && bRes.value.ok) {
-          const bData = await bRes.value.json();
+        })
+        .catch(() => { });
+
+      const bPromise = fetch(`${API_BASE}/brands`)
+        .then(async (res) => {
+          if (!res.ok) return;
+          const bData = await res.json();
           if (isMounted && Array.isArray(bData) && bData.length > 0) {
             setBrands(bData);
             try { sessionStorage.setItem('smp_cached_brands', JSON.stringify(bData)); } catch (_) { }
           }
-        }
-      } catch (err) {
-        console.warn('Collections fetch error:', err);
-      } finally {
-        if (isMounted) setLoading(false);
-      }
+        })
+        .catch(() => { });
+
+      await Promise.allSettled([pPromise, cPromise, bPromise]);
     };
 
     loadAll();

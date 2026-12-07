@@ -782,10 +782,105 @@ Hello SMP Atelier, please confirm my order. Thank you!`;
       </section>
 
       {/* ─────────────────────────────────────────────────────────────
-          PRODUCT LISTING: CATEGORY CAROUSELS (Bags, Shoes, Watches)
-          (Shop by Brand button removed)
+          PRODUCT LISTING: NEW ARRIVALS SPOTLIGHT (Mixed 30 Products / 10 Per Page)
           ───────────────────────────────────────────────────────────── */}
-      <section className="milina-brand-section" style={{ paddingTop: '0' }}>
+      <section ref={newArrivalsRef} className="milina-new-arrivals-section">
+        <div className="milina-new-arrivals-head">
+          <h2 className="milina-new-arrivals-title">NEW ARRIVALS: CHECK OUT</h2>
+          <Link href="/collections/all" className="milina-view-all-link">
+            VIEW ALL →
+          </Link>
+        </div>
+
+        {loading ? (
+          <div className="milina-product-grid" aria-label="Loading new arrivals">
+            {Array.from({ length: 8 }).map((_, idx) => (
+              <div key={idx} className="milina-product-card skeleton-card">
+                <div className="milina-product-img-wrap">
+                  <div className="skeleton-product-shimmer-fill" />
+                  <div className="skeleton-product-brand-tag" />
+                </div>
+                <div className="milina-product-info">
+                  <div className="skeleton-product-title-bar" />
+                  <div className="skeleton-product-price-bar" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <>
+            <div className="milina-product-grid">
+              {displayedNewArrivals.map((prod, idx) => (
+                <Link
+                  key={prod._id || prod.id}
+                  href={`/product/${prod._id || prod.id}`}
+                  onClick={() => trackProductClick(prod._id || prod.id)}
+                  className="milina-product-card"
+                  prefetch={false}
+                >
+                  <div className="milina-product-img-wrap">
+                    <img
+                      src={optimizeCloudinaryUrl(prod.image, 360)}
+                      alt={prod.title}
+                      className="milina-product-img"
+                      loading={idx < 4 ? 'eager' : 'lazy'}
+                      decoding="async"
+                    />
+                    {prod.brand && (
+                      <span className="milina-brand-tag">{prod.brand}</span>
+                    )}
+                  </div>
+                  <div className="milina-product-info">
+                    <h3 className="milina-product-title">{prod.title}</h3>
+                    <div className="milina-product-price">
+                      AED {prod.price}
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+
+            {/* Pagination for New Arrivals */}
+            {totalNewArrivalsPages > 1 && (
+              <div className="new-arrivals-pagination">
+                <button
+                  type="button"
+                  className="new-arrivals-page-btn"
+                  onClick={() => handlePageChange(newArrivalsPage - 1)}
+                  disabled={newArrivalsPage === 1}
+                  aria-label="Previous Page"
+                >
+                  ← Prev
+                </button>
+                {Array.from({ length: totalNewArrivalsPages }, (_, i) => i + 1).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    className={`new-arrivals-page-btn ${newArrivalsPage === p ? 'active' : ''}`}
+                    onClick={() => handlePageChange(p)}
+                  >
+                    {p}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="new-arrivals-page-btn"
+                  onClick={() => handlePageChange(newArrivalsPage + 1)}
+                  disabled={newArrivalsPage === totalNewArrivalsPages}
+                  aria-label="Next Page"
+                >
+                  Next →
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      {/* ─────────────────────────────────────────────────────────────
+          PRODUCT LISTING: CATEGORY CAROUSELS (Bags, Shoes, Watches)
+          ───────────────────────────────────────────────────────────── */}
+      <section className="milina-brand-section" style={{ paddingTop: '8px' }}>
         {loading ? (
           <>
             {/* Skeleton Row 1: BAGS */}
@@ -995,102 +1090,6 @@ Hello SMP Atelier, please confirm my order. Thank you!`;
                     </Link>
                   ))}
                 </div>
-              </div>
-            )}
-          </>
-        )}
-      </section>
-
-      {/* ─────────────────────────────────────────────────────────────
-          PRODUCT LISTING: NEW ARRIVALS SPOTLIGHT (Mixed 30 Products / 10 Per Page)
-          ───────────────────────────────────────────────────────────── */}
-      <section ref={newArrivalsRef} className="milina-new-arrivals-section">
-        <div className="milina-new-arrivals-head">
-          <h2 className="milina-new-arrivals-title">NEW ARRIVALS: CHECK OUT</h2>
-          <Link href="/collections/all" className="milina-view-all-link">
-            VIEW ALL →
-          </Link>
-        </div>
-
-        {loading ? (
-          <div className="milina-product-grid" aria-label="Loading new arrivals">
-            {Array.from({ length: 8 }).map((_, idx) => (
-              <div key={idx} className="milina-product-card skeleton-card">
-                <div className="milina-product-img-wrap">
-                  <div className="skeleton-product-shimmer-fill" />
-                  <div className="skeleton-product-brand-tag" />
-                </div>
-                <div className="milina-product-info">
-                  <div className="skeleton-product-title-bar" />
-                  <div className="skeleton-product-price-bar" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <>
-            <div className="milina-product-grid">
-              {displayedNewArrivals.map((prod, idx) => (
-                <Link
-                  key={prod._id || prod.id}
-                  href={`/product/${prod._id || prod.id}`}
-                  onClick={() => trackProductClick(prod._id || prod.id)}
-                  className="milina-product-card"
-                  prefetch={false}
-                >
-                  <div className="milina-product-img-wrap">
-                    <img
-                      src={optimizeCloudinaryUrl(prod.image, 360)}
-                      alt={prod.title}
-                      className="milina-product-img"
-                      loading={idx < 4 ? 'eager' : 'lazy'}
-                      decoding="async"
-                    />
-                    {prod.brand && (
-                      <span className="milina-brand-tag">{prod.brand}</span>
-                    )}
-                  </div>
-                  <div className="milina-product-info">
-                    <h3 className="milina-product-title">{prod.title}</h3>
-                    <div className="milina-product-price">
-                      AED {prod.price}
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-
-            {/* Pagination for New Arrivals */}
-            {totalNewArrivalsPages > 1 && (
-              <div className="new-arrivals-pagination">
-                <button
-                  type="button"
-                  className="new-arrivals-page-btn"
-                  onClick={() => handlePageChange(newArrivalsPage - 1)}
-                  disabled={newArrivalsPage === 1}
-                  aria-label="Previous Page"
-                >
-                  ← Prev
-                </button>
-                {Array.from({ length: totalNewArrivalsPages }, (_, i) => i + 1).map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    className={`new-arrivals-page-btn ${newArrivalsPage === p ? 'active' : ''}`}
-                    onClick={() => handlePageChange(p)}
-                  >
-                    {p}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  className="new-arrivals-page-btn"
-                  onClick={() => handlePageChange(newArrivalsPage + 1)}
-                  disabled={newArrivalsPage === totalNewArrivalsPages}
-                  aria-label="Next Page"
-                >
-                  Next →
-                </button>
               </div>
             )}
           </>
